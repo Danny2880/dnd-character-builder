@@ -1,6 +1,6 @@
 import {getStore} from '@netlify/blobs';
 import {randomBytes,createHmac,timingSafeEqual} from 'node:crypto';
-import {newState,apply,view} from '../lib/engine.mjs';
+import {newState,transact,view} from '../lib/engine.mjs';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const equal=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y)};
 const validRoom=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
@@ -29,7 +29,7 @@ export default async function handler(req){
    let {secret}=row.data,state=structuredClone(row.data.state),dm=equal(req.headers.get('authorization')||'','Bearer '+sign(p.room,secret));
    if(req.headers.has('authorization')&&!dm)return json({error:'Sesión del DM inválida.'},401);
    if(p.rev!==state.rev)return json({error:'La mesa cambió. Revisa el estado y vuelve a intentarlo.',state:view(state,dm)},409);
-   try{if(p.action.type==='reset'){if(!dm)throw Error('Solo el DM puede reiniciar.');let fresh=newState();fresh.rev=state.rev+1;state=fresh}else apply(state,p.action,dm?'dm':'player')}catch(e){return json({error:e.message,state:view(row.data.state,dm)},400)}
+   try{state=transact(state,p.action,dm?'dm':'player')}catch(e){return json({error:e.message,state:view(row.data.state,dm)},400)}
    const write=await store.setJSON(key(p.room),{secret,state},{onlyIfMatch:row.etag});if(!write.modified)return json({error:'Otra acción llegó antes. Actualiza e inténtalo de nuevo.'},409);
    return json({state:view(state,dm)});
   }
