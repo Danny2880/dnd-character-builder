@@ -5,3 +5,8 @@
 
 [functions]
   node_bundler = "esbuild"
+
+# The short DM PIN coincided with numeric constants in these third-party files.
+# Keep secret scanning enabled for the application and every other path.
+[context.production.environment]
+  SECRETS_SCAN_OMIT_PATHS = "node_modules/@opentelemetry/semantic-conventions/dist/experimental_attributes.*"
